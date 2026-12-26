@@ -74,6 +74,9 @@ struct AccountData {
     MinecraftEntitlement minecraftEntitlement;
     Katabasis::Validity validity_ = Katabasis::Validity::None;
 
+    // A Minecraft session token imported directly by the user. It has no Microsoft refresh chain.
+    bool sessionTokenOnly = false;
+
     // runtime only information (not saved with the account)
     QString internalId;
     QString errorString;
