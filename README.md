@@ -51,3 +51,16 @@ You must provide your own branding if you want to distribute your own builds.
 You will also have to register your own app on Azure to be able to handle Microsoft account logins.
 
 If you decide to fork the project, a mention of its origins in the About dialog and the license is acceptable. However, it should be abundantly clear that the project is a fork *without* implying that you have our blessing.
+
+
+## Experimental Minecraft session-token sign-in
+
+This fork adds an experimental **Sign in with Minecraft Session Token** option to the Accounts dialog.
+
+- The token is entered locally and validated against `https://api.minecraftservices.com/minecraft/profile`.
+- The returned Java profile name and UUID are used to create a session-only account.
+- The account passes the supplied Minecraft access token into MultiMC's normal game-session launch data.
+- Session-only accounts do not attempt the Microsoft refresh flow because they do not have a Microsoft refresh token.
+- The token is saved in the local `accounts.json` file so the account can remain listed after restart. **This build does not encrypt that token.** Keep the file private and never upload it or commit it to Git.
+
+This is experimental and has not yet been compiled or tested end-to-end. A valid profile response proves the token can access the profile endpoint; it does not guarantee every Minecraft version or server will accept that session. The token may expire or be invalidated, in which case sign in again with a fresh token.
