@@ -3,8 +3,6 @@ name: Linux build check
 on:
   pull_request:
     branches: [develop]
-  push:
-    branches: [feature/session-token-login]
   workflow_dispatch:
 
 permissions:
