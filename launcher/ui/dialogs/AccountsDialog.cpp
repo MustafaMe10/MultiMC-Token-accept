@@ -533,7 +533,7 @@ void AccountsDialog::onImportSessionTokenClicked()
     const QString token = QInputDialog::getText(
         this,
         tr("Minecraft Session Token"),
-        tr("Paste your current Minecraft Java session token.\n\nIt will be sent only to api.minecraftservices.com for profile validation and stored in this launcher's local account list. Never share it with anyone."),
+        tr("Paste your current Minecraft Java session token.\n\nIt will be sent only to api.minecraftservices.com for profile validation and stored in this launcher's local accounts.json file (not encrypted by this build). Use only on a trusted PC, never upload that file, and never share the token."),
         QLineEdit::Password,
         QString(),
         &accepted
