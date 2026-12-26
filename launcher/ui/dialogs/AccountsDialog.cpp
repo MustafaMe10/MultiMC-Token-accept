@@ -26,6 +26,8 @@
 #include <qrcode/QrCodeGenerator.h>
 #include <QMessageBox>
 #include <QClipboard>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QGridLayout>
 #include <QInputDialog>
 #include <QLineEdit>
