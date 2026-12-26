@@ -1,0 +1,39 @@
+name: Linux build check
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [feature/session-token-login]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build git pkg-config \
+            qtbase5-dev qttools5-dev qttools5-dev-tools libqt5svg5-dev \
+            libqt5opengl5-dev libgl1-mesa-dev zlib1g-dev libssl-dev \
+            openjdk-8-jdk-headless
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLauncher_BUILD_PLATFORM=linux-x86_64
+
+      - name: Compile
+        run: cmake --build build --parallel 2
