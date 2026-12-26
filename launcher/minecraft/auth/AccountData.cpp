@@ -262,6 +262,7 @@ bool AccountData::resumeStateFromV3(QJsonObject data) {
         minecraftEntitlement.ownsMinecraft = true;
         minecraftEntitlement.validity = Katabasis::Validity::Assumed;
         validity_ = minecraftProfile.validity;
+        accountState = AccountState::Online;
         return true;
     }
 
