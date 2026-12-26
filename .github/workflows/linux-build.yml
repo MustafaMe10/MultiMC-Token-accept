@@ -37,3 +37,16 @@ jobs:
 
       - name: Compile
         run: cmake --build build --parallel 2
+
+      - name: Install portable bundle
+        run: cmake --install build --prefix "$GITHUB_WORKSPACE/dist"
+
+      - name: Package Linux build
+        run: tar -czf DevLauncher-linux-x86_64.tar.gz -C dist .
+
+      - name: Upload Linux build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DevLauncher-linux-x86_64
+          path: DevLauncher-linux-x86_64.tar.gz
+          if-no-files-found: error
