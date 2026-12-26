@@ -1,8 +1,8 @@
 name: Windows build (Windows 7 compatible)
 
 on:
-  pull_request:
-    branches: [develop]
+  push:
+    branches: [feature/session-token-login]
   workflow_dispatch:
 
 permissions:
