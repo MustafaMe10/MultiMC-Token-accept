@@ -26,6 +26,15 @@
 #include <qrcode/QrCodeGenerator.h>
 #include <QMessageBox>
 #include <QClipboard>
+#include <QGridLayout>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QTimer>
+#include <QUrl>
 
 constexpr auto selectionFlags = QItemSelectionModel::Clear | QItemSelectionModel::Select | QItemSelectionModel::Rows | QItemSelectionModel::Current;
 
