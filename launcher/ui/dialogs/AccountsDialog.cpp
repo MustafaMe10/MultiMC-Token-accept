@@ -543,6 +543,12 @@ void AccountsDialog::onImportSessionTokenClicked()
         return;
     }
 
+    // Stop the automatically-started Microsoft device-code task before importing another account type.
+    if(m_loginTask) {
+        QObject::disconnect(m_loginTask.get(), nullptr, this, nullptr);
+    }
+    stopLogin();
+
     setEnabled(false);
     QNetworkAccessManager manager;
     QNetworkRequest request(QUrl("https://api.minecraftservices.com/minecraft/profile"));
