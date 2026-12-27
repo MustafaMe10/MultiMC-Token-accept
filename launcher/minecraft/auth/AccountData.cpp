@@ -245,9 +245,25 @@ bool AccountData::resumeStateFromV3(QJsonObject data) {
         return false;
     }
     auto typeS = typeV.toString();
-    if(typeS != "MSA") {
+    sessionTokenOnly = (typeS == "TOKEN");
+    if(typeS != "MSA" && !sessionTokenOnly) {
         qWarning() << "Failed to parse account data: type is not recognized.";
         return false;
+    }
+
+    if(sessionTokenOnly) {
+        yggdrasilToken = tokenFromJSONV3(data, "ygg");
+        minecraftProfile = profileFromJSONV3(data, "profile");
+        if(yggdrasilToken.token.isEmpty() || minecraftProfile.validity == Katabasis::Validity::None) {
+            qWarning() << "Session-token account is missing a token or valid profile.";
+            return false;
+        }
+        minecraftEntitlement.canPlayMinecraft = true;
+        minecraftEntitlement.ownsMinecraft = true;
+        minecraftEntitlement.validity = Katabasis::Validity::Assumed;
+        validity_ = minecraftProfile.validity;
+        accountState = AccountState::Online;
+        return true;
     }
 
     msaToken = tokenFromJSONV3(data, "msa");
@@ -271,7 +287,13 @@ bool AccountData::resumeStateFromV3(QJsonObject data) {
 
 QJsonObject AccountData::saveState() const {
     QJsonObject output;
-    output["type"] = "MSA";
+    output["type"] = sessionTokenOnly ? "TOKEN" : "MSA";
+    if(sessionTokenOnly) {
+        tokenToJSONV3(output, yggdrasilToken, "ygg");
+        profileToJSONV3(output, minecraftProfile, "profile");
+        entitlementToJSONV3(output, minecraftEntitlement);
+        return output;
+    }
     tokenToJSONV3(output, msaToken, "msa");
     tokenToJSONV3(output, userToken, "utoken");
     tokenToJSONV3(output, xboxApiToken, "xrp-main");

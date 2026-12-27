@@ -1,0 +1,78 @@
+name: Windows build (Windows 7 compatible)
+
+on:
+  push:
+    branches: [feature/session-token-login]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.repository }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows x86 launcher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out this fork and submodules
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          submodules: recursive
+          fetch-depth: 0
+          path: source
+
+      - name: Check out the pinned build scripts
+        uses: actions/checkout@v4
+        with:
+          repository: MultiMC/hopper
+          ref: master
+          path: hopper
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Show runner disk space
+        run: df -h
+
+      - name: Pull the official legacy Windows toolchain
+        run: |
+          docker pull ghcr.io/multimc/toolchains/windows-win32@sha256:f5712d15020fa1162344a8e076e6ba51e27914639237b5161031417aeb679378
+          docker tag ghcr.io/multimc/toolchains/windows-win32@sha256:f5712d15020fa1162344a8e076e6ba51e27914639237b5161031417aeb679378 multimc/toolchains/windows-win32:dev
+
+      - name: Build with Qt 5.6.3 and MinGW 4.9.2
+        env:
+          CLEAN: "1"
+          JOBS: "2"
+        run: |
+          python hopper/launcher/run-build.py win32 source out-win32 9999
+
+      - name: Package portable Windows build
+        if: success()
+        run: |
+          cd out-win32/install
+          python -m zipfile -c "$GITHUB_WORKSPACE/SessionTokenLauncher-Windows-x86.zip" MultiMC
+
+      - name: Upload Windows build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SessionTokenLauncher-Windows-x86
+          path: SessionTokenLauncher-Windows-x86.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs for diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-build-logs
+          path: out-win32/*.log
+          if-no-files-found: ignore
+          retention-days: 14

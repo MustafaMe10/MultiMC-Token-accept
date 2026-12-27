@@ -72,6 +72,9 @@ public: /* construction */
 
     static MinecraftAccountPtr createBlankMSA();
 
+    //! Creates a local account from a previously obtained Minecraft Java session token and profile.
+    static MinecraftAccountPtr createSessionToken(const QString &token, const QString &profileName, const QString &profileId);
+
     static MinecraftAccountPtr loadFromJsonV3(const QJsonObject &json);
 
     //! Saves a MinecraftAccount to a JSON object and returns it.

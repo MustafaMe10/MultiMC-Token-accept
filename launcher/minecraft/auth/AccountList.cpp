@@ -145,7 +145,8 @@ QModelIndex AccountList::addAccount(const MinecraftAccountPtr account)
     auto xid = account->xid();
     MinecraftAccountPtr existingAccountPtr;
     int existingIndex;
-    if(getAccountByXID(xid, existingAccountPtr, existingIndex)) {
+    // Session-token accounts have no Xbox XUID; do not let an empty XUID match another imported account.
+    if(!xid.isEmpty() && getAccountByXID(xid, existingAccountPtr, existingIndex)) {
         existingAccountPtr->replaceDataWith(account);
         auto modelIndex = index(existingIndex);
         emit dataChanged(modelIndex, modelIndex);

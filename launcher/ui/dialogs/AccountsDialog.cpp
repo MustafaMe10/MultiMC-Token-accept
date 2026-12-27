@@ -26,6 +26,17 @@
 #include <qrcode/QrCodeGenerator.h>
 #include <QMessageBox>
 #include <QClipboard>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QGridLayout>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QTimer>
+#include <QUrl>
 
 constexpr auto selectionFlags = QItemSelectionModel::Clear | QItemSelectionModel::Select | QItemSelectionModel::Rows | QItemSelectionModel::Current;
 
@@ -87,6 +98,17 @@ AccountsDialog::AccountsDialog(QWidget *parent, const QString& internalId) : QDi
     connect(ui->refreshButton_Demo, &QPushButton::clicked, this, &AccountsDialog::onRefreshButtonClicked);
 
     connect(ui->getFreshCodeButton, &QPushButton::clicked, this, &AccountsDialog::onGetFreshCodeButtonClicked);
+
+    // Session-token sign-in is separate from the Microsoft device-code flow.
+    auto tokenButton = new QPushButton(tr("Sign in with Minecraft Session Token"), ui->loginPage);
+    tokenButton->setToolTip(tr("Import a current Minecraft Java session token. The token is stored in this launcher's local account list."));
+    auto loginGrid = ui->loginPage->findChild<QGridLayout *>("gridLayout_4");
+    if(loginGrid) {
+        loginGrid->addWidget(tokenButton, 5, 0, 1, 3);
+        connect(tokenButton, &QPushButton::clicked, this, &AccountsDialog::onImportSessionTokenClicked);
+    } else {
+        tokenButton->deleteLater();
+    }
 
     QItemSelectionModel *selectionModel = ui->accountListView->selectionModel();
     bool foundAccount = false;
@@ -513,6 +535,101 @@ void AccountsDialog::startLogin()
     connect(m_loginTask.get(), &AccountTask::showVerificationUriAndCode, this, &AccountsDialog::showVerificationUriAndCode);
     connect(m_loginTask.get(), &AccountTask::hideVerificationUriAndCode, this, &AccountsDialog::hideVerificationUriAndCode);
     m_loginTask->start();
+}
+
+
+void AccountsDialog::onImportSessionTokenClicked()
+{
+    bool accepted = false;
+    const QString token = QInputDialog::getText(
+        this,
+        tr("Minecraft Session Token"),
+        tr("Paste your current Minecraft Java session token.\n\nIt will be sent only to api.minecraftservices.com for profile validation and stored in this launcher's local accounts.json file (not encrypted by this build). Use only on a trusted PC, never upload that file, and never share the token."),
+        QLineEdit::Password,
+        QString(),
+        &accepted
+    ).trimmed();
+
+    if(!accepted || token.isEmpty()) {
+        return;
+    }
+
+    // Stop the automatically-started Microsoft device-code task before importing another account type.
+    if(m_loginTask) {
+        QObject::disconnect(m_loginTask.get(), nullptr, this, nullptr);
+    }
+    stopLogin();
+
+    setEnabled(false);
+    QNetworkAccessManager manager;
+    QNetworkRequest request(QUrl("https://api.minecraftservices.com/minecraft/profile"));
+    request.setRawHeader("Authorization", QByteArray("Bearer ") + token.toUtf8());
+    request.setRawHeader("Accept", "application/json");
+    auto reply = manager.get(request);
+
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(15000);
+    loop.exec();
+
+    if(timeout.isActive()) {
+        timeout.stop();
+    } else if(reply->isRunning()) {
+        reply->abort();
+    }
+
+    const auto networkError = reply->error();
+    const auto statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QByteArray responseBody = reply->readAll();
+    reply->deleteLater();
+    setEnabled(true);
+
+    if(networkError != QNetworkReply::NoError || statusCode != 200) {
+        QMessageBox::warning(
+            this,
+            tr("Session token rejected"),
+            statusCode == 401 || statusCode == 403
+                ? tr("Minecraft Services rejected this token. It may be expired or not a Minecraft Java access token.")
+                : tr("Could not validate the token (HTTP %1). Check your connection and try again.").arg(statusCode)
+        );
+        return;
+    }
+
+    const auto document = QJsonDocument::fromJson(responseBody);
+    if(!document.isObject()) {
+        QMessageBox::warning(this, tr("Invalid response"), tr("Minecraft Services returned an unexpected profile response."));
+        return;
+    }
+
+    const auto profile = document.object();
+    const QString profileName = profile.value("name").toString();
+    const QString profileId = profile.value("id").toString();
+    if(profileName.isEmpty() || profileId.isEmpty()) {
+        QMessageBox::warning(this, tr("No Java profile"), tr("This token did not return a Minecraft Java profile."));
+        return;
+    }
+
+    auto account = MinecraftAccount::createSessionToken(token, profileName, profileId);
+    if(!account) {
+        QMessageBox::warning(this, tr("Import failed"), tr("Could not create a session-token account."));
+        return;
+    }
+
+    const QModelIndex index = m_accounts->addAccount(account);
+    ui->accountListView->selectionModel()->select(index, selectionFlags);
+    if(!m_accounts->defaultAccount()) {
+        m_accounts->setData(index, Qt::Checked, Qt::CheckStateRole);
+    }
+    updateStates();
+
+    QMessageBox::information(
+        this,
+        tr("Account added"),
+        tr("Added %1 as a session-token account. This token has no Microsoft refresh token, so it will not auto-refresh and may stop working when it expires.").arg(profileName)
+    );
 }
 
 void AccountsDialog::onGetFreshCodeButtonClicked(bool)

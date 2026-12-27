@@ -54,6 +54,34 @@ MinecraftAccountPtr MinecraftAccount::createBlankMSA()
     return account;
 }
 
+MinecraftAccountPtr MinecraftAccount::createSessionToken(const QString &token, const QString &profileName, const QString &profileId)
+{
+    if(token.trimmed().isEmpty() || profileName.trimmed().isEmpty() || profileId.trimmed().isEmpty()) {
+        return nullptr;
+    }
+
+    MinecraftAccountPtr account(new MinecraftAccount());
+    auto &data = account->data;
+    data.sessionTokenOnly = true;
+    data.yggdrasilToken.token = token;
+    data.yggdrasilToken.validity = Katabasis::Validity::Assumed;
+    data.yggdrasilToken.issueInstant = QDateTime::currentDateTimeUtc();
+
+    data.minecraftProfile.id = profileId;
+    data.minecraftProfile.name = profileName;
+    data.minecraftProfile.skin.id = "";
+    data.minecraftProfile.skin.url = "";
+    data.minecraftProfile.skin.variant = "CLASSIC";
+    data.minecraftProfile.validity = Katabasis::Validity::Assumed;
+
+    data.minecraftEntitlement.canPlayMinecraft = true;
+    data.minecraftEntitlement.ownsMinecraft = true;
+    data.minecraftEntitlement.validity = Katabasis::Validity::Assumed;
+    data.validity_ = Katabasis::Validity::Assumed;
+    data.accountState = AccountState::Online;
+    return account;
+}
+
 
 QJsonObject MinecraftAccount::saveToJson() const
 {
@@ -152,6 +180,10 @@ shared_qobject_ptr<AccountTask> MinecraftAccount::loginMSA() {
 }
 
 shared_qobject_ptr<AccountTask> MinecraftAccount::refresh() {
+    // Session-only tokens have no Microsoft refresh token. Do not start the MSA refresh flow.
+    if(data.sessionTokenOnly) {
+        return nullptr;
+    }
     if(m_currentTask) {
         return m_currentTask;
     }
@@ -241,6 +273,9 @@ bool MinecraftAccount::isActive() const {
 }
 
 bool MinecraftAccount::shouldRefresh() const {
+    if(data.sessionTokenOnly) {
+        return false;
+    }
     /*
      * Never refresh accounts that are being used by the game, it breaks the game session.
      * Always refresh accounts that have not been refreshed yet during this session.
